@@ -2,11 +2,11 @@
 
 **CrediFácil – Solicitud y aprobación de préstamo personal en línea**
 
-Proyecto integrador del curso *Aplicaciones con Enfoque Orientado a Servicios* (IDAT). Modela y automatiza, con servicios web SOAP y REST orquestados por un proceso BPEL, el trámite de solicitud de un préstamo personal en una financiera ficticia.
+Proyecto del curso *Aplicaciones con Enfoque Orientado a Servicios* (IDAT). Modela y automatiza, con servicios web SOAP y REST orquestados por un proceso BPEL, el trámite de solicitud de un préstamo personal en una financiera ficticia.
 
 ## De qué trata
 
-CrediFácil otorga préstamos personales de S/ 500 a S/ 20 000, a plazos de 6 a 36 meses. Hoy el trámite es presencial y demora de 3 a 5 días. El sistema lo lleva a la web:
+CrediFácil otorga préstamos personales. Hoy el trámite es presencial y demora de 3 a 5 días. El sistema lo lleva a la web:
 
 1. El solicitante registra su solicitud en el portal (datos personales, ingresos, monto, plazo y cuenta CCI).
 2. El sistema valida su identidad con el DNI.
