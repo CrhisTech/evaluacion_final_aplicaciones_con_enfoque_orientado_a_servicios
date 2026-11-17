@@ -69,6 +69,109 @@ flowchart LR
 
 El detalle de entradas y salidas está en el Entregable 1 (`docs/`).
 
+## Cómo ejecutar y probar los servicios
+
+Los dos servicios son proyectos Spring Boot independientes. Los servicios SOAP se prueban con **SoapUI** y la API REST con **Postman**. Los datos se guardan en memoria: al reiniciar un servicio vuelve a su estado inicial.
+
+### Requisitos
+
+- JDK 21.
+- SoapUI, para los servicios SOAP.
+- Postman, para la API REST.
+- No hace falta instalar Maven: cada proyecto trae Maven Wrapper (`mvnw` / `mvnw.cmd`).
+
+### 1. Levantar los servicios
+
+Abre una terminal por servicio:
+
+```bash
+# Servicios SOAP → http://localhost:8081
+cd soap
+mvnw.cmd spring-boot:run        # Linux/macOS: ./mvnw spring-boot:run
+
+# API REST → http://localhost:8082
+cd rest
+mvnw.cmd spring-boot:run
+```
+
+También se pueden ejecutar desde el IDE con la clase `CredifacilSoapApplication` o `CredifacilRestApplication`. Si el IDE no carga las dependencias, actualiza el proyecto Maven antes de ejecutar.
+
+Para comprobar que están arriba:
+
+| Servicio | Abrir en el navegador |
+| --- | --- |
+| SOAP | http://localhost:8081/ws/identidad.wsdl |
+| REST | http://localhost:8082/swagger-ui.html |
+
+### 2. Probar los servicios SOAP con SoapUI
+
+1. En SoapUI: **File → New SOAP Project**.
+2. En **Initial WSDL** pega `http://localhost:8081/ws/identidad.wsdl`, deja marcada la opción **Create Requests** y pulsa **OK**.
+3. Agrega los otros tres servicios: clic derecho en el proyecto → **Add WSDL** y pega cada URL de la tabla.
+4. Despliega una operación y abre su petición **Request 1**. SoapUI ya trae el sobre SOAP armado, con `?` en cada campo y el endpoint `http://localhost:8081/ws`.
+5. Reemplaza los `?` por los datos de prueba y pulsa ▶ (Submit). La respuesta aparece en el panel de la derecha.
+
+| Servicio | Operación | WSDL |
+| --- | --- | --- |
+| ValidacionIdentidadService | validarIdentidad | http://localhost:8081/ws/identidad.wsdl |
+| CentralRiesgoService | consultarHistorial | http://localhost:8081/ws/centralRiesgo.wsdl |
+| EvaluacionCrediticiaService | calcularScore | http://localhost:8081/ws/evaluacion.wsdl |
+| DesembolsoService | registrarDesembolso | http://localhost:8081/ws/desembolso.wsdl |
+
+Ejemplo, validar identidad (`validarIdentidad` → **Request 1**):
+
+```xml
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:iden="http://credifacil.pe/soap/identidad">
+   <soapenv:Header/>
+   <soapenv:Body>
+      <iden:validarIdentidadRequest>
+         <iden:dni>45678912</iden:dni>
+         <iden:nombres>Juan Carlos</iden:nombres>
+         <iden:apellidos>Perez Garcia</iden:apellidos>
+         <iden:fechaNacimiento>1990-05-14</iden:fechaNacimiento>
+      </iden:validarIdentidadRequest>
+   </soapenv:Body>
+</soapenv:Envelope>
+```
+
+Respuesta esperada: `identidadValida` = `true`.
+
+Datos para probar las otras operaciones:
+
+| Operación | Datos de prueba | Respuesta esperada |
+| --- | --- | --- |
+| consultarHistorial | `tipoDocumento` = `DNI`, `numeroDocumento` = `71234567` | `calificacionSBS` = `CPP`, `deudaTotal` = `8000.00` |
+| calcularScore | `ingresoMensual` = `3500`, `deudaTotal` = `2500.00`, `calificacionSBS` = `NORMAL`, `monto` = `4000`, `plazoMeses` = `12` | `score` = `1000`, `decision` = `APROBAR` |
+| registrarDesembolso | `idPrestamo` = `PRE-1003`, `cuentaCCI` = `00305500987654321098`, `monto` = `3000.00`, `moneda` = `PEN` | `estado` = `PROCESADO` |
+
+Si los datos no cumplen el XSD o una regla de negocio, el servicio responde un **SOAP Fault**. Los DNI de prueba y las reglas del score están en [`soap/README.md`](soap/README.md).
+
+### 3. Probar la API REST
+
+En Postman, envía cada petición a `http://localhost:8082`. Las que llevan cuerpo usan el header `Content-Type: application/json` y body **raw → JSON**.
+
+La API arranca con 3 solicitudes de ejemplo para probar todo el flujo:
+
+| id | Estado inicial | Sirve para probar |
+| --- | --- | --- |
+| 1001 | EN_REVISION | Bandeja del analista y evaluación |
+| 1002 | EN_REVISION | Bandeja del analista y evaluación |
+| 1003 | APROBADA | Contrato y aceptación con OTP |
+
+Orden sugerido de pruebas:
+
+| # | Petición | Cuerpo | Respuesta esperada |
+| --- | --- | --- | --- |
+| 1 | `POST /api/solicitudes` | `{"dni":"40123456","nombres":"Carlos Alberto","apellidos":"Ramírez Soto","fechaNacimiento":"1985-03-20","email":"carlos.ramirez@correo.pe","telefono":"956123478","ingresoMensual":5200,"monto":7000,"plazoMeses":18,"cuentaCCI":"00219311122233344455"}` | 201, `estado` = `REGISTRADA`, id 1004 |
+| 2 | `GET /api/solicitudes/1004` | — | 200 con el estado de la solicitud |
+| 3 | `GET /api/evaluaciones/pendientes?page=0&size=10` | — | 200 con las solicitudes 1001 y 1002 |
+| 4 | `PUT /api/solicitudes/1001/evaluacion` | `{"decision":"APROBADA","comentario":"Ingresos sustentados","idAnalista":"AN-01"}` | 200, `estado` = `APROBADA` |
+| 5 | `GET /api/solicitudes/1003/contrato` | — | 200 con la TEA, la cuota y el cronograma de 12 cuotas |
+| 6 | `POST /api/solicitudes/1003/aceptacion` | `{"aceptaTerminos":true,"codigoOTP":"123456"}` | 200, `estado` = `FIRMADO` |
+| 7 | `POST /api/notificaciones` | `{"destinatario":"ana.quispe@correo.pe","canal":"EMAIL","plantilla":"DESEMBOLSO_REALIZADO","datos":{"idSolicitud":1003}}` | 202, `estado` = `ENVIADA` |
+
+El código OTP es simulado (`123456`). Los errores devuelven siempre `codigo`, `mensaje` y `timestamp` con HTTP 400, 404, 409 o 500. El detalle de cada endpoint y sus reglas está en [`rest/README.md`](rest/README.md).
+
 ## Estructura del repositorio
 
 ```
@@ -76,7 +179,7 @@ evafinal/
 ├── bpel/      # Proceso BPEL de orquestación (ProcesoPrestamoService)
 ├── bpmn/      # Diagrama BPMN del proceso (.bpmn, PNG y PDF)
 ├── docs/      # Informes de los entregables
-├── rest/      # API REST y colección de Postman
+├── rest/      # API REST
 ├── soap/      # Servicios SOAP: WSDL, XSD e implementación
 └── README.md
 ```

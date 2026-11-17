@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<con:soapui-project id="5cda1fe4-f45b-4312-a942-2b64d9373ddd" activeEnvironment="Default" name="evaluacion creditica credifacil" resourceRoot="" soapui-version="5.10.0" abortOnError="false" runType="SEQUENTIAL" xmlns:con="http://eviware.com/soapui/config"><con:settings/><con:interface xsi:type="con:WsdlInterface" id="0846b7a4-fb96-4b19-8ea8-1b28e7f4fe1c" wsaVersion="NONE" name="EvaluacionCrediticiaPortSoap11" type="wsdl" bindingName="{http://credifacil.pe/soap/evaluacion}EvaluacionCrediticiaPortSoap11" soapVersion="1_1" anonymous="optional" definition="http://localhost:8081/ws/evaluacion.wsdl" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:settings/><con:definitionCache type="TEXT" rootPart="http://localhost:8081/ws/evaluacion.wsdl"><con:part><con:url>http://localhost:8081/ws/evaluacion.wsdl</con:url><con:content><![CDATA[<wsdl:definitions targetNamespace="http://credifacil.pe/soap/evaluacion" xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:sch="http://credifacil.pe/soap/evaluacion" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tns="http://credifacil.pe/soap/evaluacion">
+  <wsdl:types>
+    <xs:schema elementFormDefault="qualified" targetNamespace="http://credifacil.pe/soap/evaluacion" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+      <xs:simpleType name="CalificacionSBS">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="NORMAL"/>
+          <xs:enumeration value="CPP"/>
+          <xs:enumeration value="DEFICIENTE"/>
+          <xs:enumeration value="DUDOSO"/>
+          <xs:enumeration value="PERDIDA"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:simpleType name="NivelRiesgo">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="BAJO"/>
+          <xs:enumeration value="MEDIO"/>
+          <xs:enumeration value="ALTO"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:simpleType name="Decision">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="APROBAR"/>
+          <xs:enumeration value="REVISAR"/>
+          <xs:enumeration value="RECHAZAR"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:element name="calcularScoreRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="ingresoMensual" type="xs:decimal"/>
+            <xs:element name="deudaTotal" type="xs:decimal"/>
+            <xs:element name="calificacionSBS" type="tns:CalificacionSBS"/>
+            <xs:element name="monto" type="xs:decimal"/>
+            <xs:element name="plazoMeses" type="xs:int"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="calcularScoreResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="score" type="xs:int"/>
+            <xs:element name="nivelRiesgo" type="tns:NivelRiesgo"/>
+            <xs:element name="decision" type="tns:Decision"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+  <wsdl:message name="calcularScoreRequest">
+    <wsdl:part element="tns:calcularScoreRequest" name="calcularScoreRequest"></wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="calcularScoreResponse">
+    <wsdl:part element="tns:calcularScoreResponse" name="calcularScoreResponse"></wsdl:part>
+  </wsdl:message>
+  <wsdl:portType name="EvaluacionCrediticiaPort">
+    <wsdl:operation name="calcularScore">
+      <wsdl:input message="tns:calcularScoreRequest" name="calcularScoreRequest"></wsdl:input>
+      <wsdl:output message="tns:calcularScoreResponse" name="calcularScoreResponse"></wsdl:output>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="EvaluacionCrediticiaPortSoap11" type="tns:EvaluacionCrediticiaPort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="calcularScore">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="calcularScoreRequest">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="calcularScoreResponse">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="EvaluacionCrediticiaPortService">
+    <wsdl:port binding="tns:EvaluacionCrediticiaPortSoap11" name="EvaluacionCrediticiaPortSoap11">
+      <soap:address location="http://localhost:8081/ws"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>]]></con:content><con:type>http://schemas.xmlsoap.org/wsdl/</con:type></con:part></con:definitionCache><con:endpoints><con:endpoint>http://localhost:8081/ws</con:endpoint></con:endpoints><con:operation id="ef13156e-48b8-4aac-88ff-23153e847795" isOneWay="false" action="" name="calcularScore" bindingOperationName="calcularScore" type="Request-Response" outputName="calcularScoreResponse" inputName="calcularScoreRequest" receivesAttachments="false" sendsAttachments="false" anonymous="optional"><con:settings/><con:call id="289dafab-ffbc-47ca-98b0-c2323b80405d" name="evaluacion"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>http://localhost:8081/ws</con:endpoint><con:request><![CDATA[<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:eva="http://credifacil.pe/soap/evaluacion">
+   <soapenv:Header/>
+   <soapenv:Body>
+      <eva:calcularScoreRequest>
+         <eva:ingresoMensual>3500</eva:ingresoMensual>
+         <eva:deudaTotal>2500.00</eva:deudaTotal>
+         <eva:calificacionSBS>NORMAL</eva:calificacionSBS>
+         <eva:monto>4000</eva:monto>
+         <eva:plazoMeses>12</eva:plazoMeses>
+      </eva:calcularScoreRequest>
+   </soapenv:Body>
+</soapenv:Envelope>]]></con:request><con:credentials><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://credifacil.pe/soap/evaluacion/EvaluacionCrediticiaPort/calcularScoreRequest"/><con:wsrmConfig version="1.2"/></con:call></con:operation></con:interface><con:properties/><con:wssContainer/><con:oAuth2ProfileContainer/><con:oAuth1ProfileContainer/><con:sensitiveInformation/></con:soapui-project>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CentralRiesgoService: simula la central de riesgos (tarea BPMN "Consultar central de riesgos") -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://credifacil.pe/soap/centralriesgo"
+           targetNamespace="http://credifacil.pe/soap/centralriesgo"
+           elementFormDefault="qualified">
+
+    <xs:simpleType name="TipoDocumento">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="DNI"/>
+            <xs:enumeration value="CE"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CalificacionSBS">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="NORMAL"/>
+            <xs:enumeration value="CPP"/>
+            <xs:enumeration value="DEFICIENTE"/>
+            <xs:enumeration value="DUDOSO"/>
+            <xs:enumeration value="PERDIDA"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:element name="consultarHistorialRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="tipoDocumento" type="tns:TipoDocumento"/>
+                <xs:element name="numeroDocumento" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="consultarHistorialResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="calificacionSBS" type="tns:CalificacionSBS"/>
+                <xs:element name="deudaTotal" type="xs:decimal"/>
+                <xs:element name="numeroEntidades" type="xs:int"/>
+                <xs:element name="diasMoraMaximo" type="xs:int"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ValidacionIdentidadService: simula la consulta a RENIEC (tarea BPMN "Validar identidad") -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://credifacil.pe/soap/identidad"
+           targetNamespace="http://credifacil.pe/soap/identidad"
+           elementFormDefault="qualified">
+
+    <xs:simpleType name="Dni">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[0-9]{8}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:element name="validarIdentidadRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="dni" type="tns:Dni"/>
+                <xs:element name="nombres" type="xs:string"/>
+                <xs:element name="apellidos" type="xs:string"/>
+                <xs:element name="fechaNacimiento" type="xs:date"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="validarIdentidadResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="identidadValida" type="xs:boolean"/>
+                <xs:element name="nombreCompleto" type="xs:string" minOccurs="0"/>
+                <xs:element name="mensaje" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

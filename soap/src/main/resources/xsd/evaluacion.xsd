@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- EvaluacionCrediticiaService: calcula el score y la decisión (tarea BPMN "Calcular score crediticio") -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://credifacil.pe/soap/evaluacion"
+           targetNamespace="http://credifacil.pe/soap/evaluacion"
+           elementFormDefault="qualified">
+
+    <xs:simpleType name="CalificacionSBS">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="NORMAL"/>
+            <xs:enumeration value="CPP"/>
+            <xs:enumeration value="DEFICIENTE"/>
+            <xs:enumeration value="DUDOSO"/>
+            <xs:enumeration value="PERDIDA"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="NivelRiesgo">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="BAJO"/>
+            <xs:enumeration value="MEDIO"/>
+            <xs:enumeration value="ALTO"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Decision">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="APROBAR"/>
+            <xs:enumeration value="REVISAR"/>
+            <xs:enumeration value="RECHAZAR"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:element name="calcularScoreRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="ingresoMensual" type="xs:decimal"/>
+                <xs:element name="deudaTotal" type="xs:decimal"/>
+                <xs:element name="calificacionSBS" type="tns:CalificacionSBS"/>
+                <xs:element name="monto" type="xs:decimal"/>
+                <xs:element name="plazoMeses" type="xs:int"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="calcularScoreResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="score" type="xs:int"/>
+                <xs:element name="nivelRiesgo" type="tns:NivelRiesgo"/>
+                <xs:element name="decision" type="tns:Decision"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

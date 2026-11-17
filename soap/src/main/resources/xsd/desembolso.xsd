@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DesembolsoService: simula el abono al banco (tarea BPMN "Desembolsar préstamo") -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://credifacil.pe/soap/desembolso"
+           targetNamespace="http://credifacil.pe/soap/desembolso"
+           elementFormDefault="qualified">
+
+    <xs:simpleType name="EstadoDesembolso">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="PROCESADO"/>
+            <xs:enumeration value="RECHAZADO"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:element name="registrarDesembolsoRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="idPrestamo" type="xs:string"/>
+                <xs:element name="cuentaCCI" type="xs:string"/>
+                <xs:element name="monto" type="xs:decimal"/>
+                <xs:element name="moneda" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="registrarDesembolsoResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="idOperacion" type="xs:string"/>
+                <xs:element name="estado" type="tns:EstadoDesembolso"/>
+                <xs:element name="fechaHora" type="xs:dateTime"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

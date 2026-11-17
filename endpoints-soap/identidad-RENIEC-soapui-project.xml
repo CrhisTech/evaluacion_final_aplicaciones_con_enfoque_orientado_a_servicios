@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<con:soapui-project id="681c82b2-1a95-473a-a97f-07af2af75dea" activeEnvironment="Default" name="identidad RENIEC" resourceRoot="" soapui-version="5.10.0" abortOnError="false" runType="SEQUENTIAL" xmlns:con="http://eviware.com/soapui/config"><con:settings/><con:interface xsi:type="con:WsdlInterface" id="f66578fe-1791-40aa-8632-a854d1b2de2c" wsaVersion="NONE" name="ValidacionIdentidadPortSoap11" type="wsdl" bindingName="{http://credifacil.pe/soap/identidad}ValidacionIdentidadPortSoap11" soapVersion="1_1" anonymous="optional" definition="http://localhost:8081/ws/identidad.wsdl" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:settings/><con:definitionCache type="TEXT" rootPart="http://localhost:8081/ws/identidad.wsdl"><con:part><con:url>http://localhost:8081/ws/identidad.wsdl</con:url><con:content><![CDATA[<wsdl:definitions targetNamespace="http://credifacil.pe/soap/identidad" xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:sch="http://credifacil.pe/soap/identidad" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tns="http://credifacil.pe/soap/identidad">
+  <wsdl:types>
+    <xs:schema elementFormDefault="qualified" targetNamespace="http://credifacil.pe/soap/identidad" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+      <xs:simpleType name="Dni">
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[0-9]{8}"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:element name="validarIdentidadRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="dni" type="tns:Dni"/>
+            <xs:element name="nombres" type="xs:string"/>
+            <xs:element name="apellidos" type="xs:string"/>
+            <xs:element name="fechaNacimiento" type="xs:date"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="validarIdentidadResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="identidadValida" type="xs:boolean"/>
+            <xs:element minOccurs="0" name="nombreCompleto" type="xs:string"/>
+            <xs:element name="mensaje" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+  <wsdl:message name="validarIdentidadRequest">
+    <wsdl:part element="tns:validarIdentidadRequest" name="validarIdentidadRequest"></wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="validarIdentidadResponse">
+    <wsdl:part element="tns:validarIdentidadResponse" name="validarIdentidadResponse"></wsdl:part>
+  </wsdl:message>
+  <wsdl:portType name="ValidacionIdentidadPort">
+    <wsdl:operation name="validarIdentidad">
+      <wsdl:input message="tns:validarIdentidadRequest" name="validarIdentidadRequest"></wsdl:input>
+      <wsdl:output message="tns:validarIdentidadResponse" name="validarIdentidadResponse"></wsdl:output>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="ValidacionIdentidadPortSoap11" type="tns:ValidacionIdentidadPort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="validarIdentidad">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="validarIdentidadRequest">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="validarIdentidadResponse">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="ValidacionIdentidadPortService">
+    <wsdl:port binding="tns:ValidacionIdentidadPortSoap11" name="ValidacionIdentidadPortSoap11">
+      <soap:address location="http://localhost:8081/ws"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>]]></con:content><con:type>http://schemas.xmlsoap.org/wsdl/</con:type></con:part></con:definitionCache><con:endpoints><con:endpoint>http://localhost:8081/ws</con:endpoint></con:endpoints><con:operation id="8ff51220-766b-44d6-9737-b0d6ddb8e0d5" isOneWay="false" action="" name="validarIdentidad" bindingOperationName="validarIdentidad" type="Request-Response" outputName="validarIdentidadResponse" inputName="validarIdentidadRequest" receivesAttachments="false" sendsAttachments="false" anonymous="optional"><con:settings/><con:call id="75dcd8d5-9513-476f-9b51-4e5e3895175a" name="validarDni"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>http://localhost:8081/ws</con:endpoint><con:request><![CDATA[<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:iden="http://credifacil.pe/soap/identidad">
+   <soapenv:Header/>
+   <soapenv:Body>
+      <iden:validarIdentidadRequest>
+         <iden:dni>45678912</iden:dni>
+         <iden:nombres>Juan Carlos</iden:nombres>
+         <iden:apellidos>Perez Garcia</iden:apellidos>
+         <iden:fechaNacimiento>1990-05-14</iden:fechaNacimiento>
+      </iden:validarIdentidadRequest>
+   </soapenv:Body>
+</soapenv:Envelope>]]></con:request><con:credentials><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://credifacil.pe/soap/identidad/ValidacionIdentidadPort/validarIdentidadRequest"/><con:wsrmConfig version="1.2"/></con:call></con:operation></con:interface><con:properties/><con:wssContainer/><con:oAuth2ProfileContainer/><con:oAuth1ProfileContainer/><con:sensitiveInformation/></con:soapui-project>
