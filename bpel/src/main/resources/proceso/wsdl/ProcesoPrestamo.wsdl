@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Interfaz del proceso BPEL ProcesoPrestamo.
+  - portType ProcesoPrestamoPort: las 3 operaciones que el proceso expone como servicio web (las llama la API REST).
+  - partnerLinkType: relación del proceso con cada servicio que orquesta.
+  - property / propertyAlias: dato de correlación (idSolicitud) para ubicar la instancia correcta.
+-->
+<wsdl:definitions name="ProcesoPrestamo"
+        targetNamespace="http://credifacil.pe/bpel/prestamo"
+        xmlns:tns="http://credifacil.pe/bpel/prestamo"
+        xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+        xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+        xmlns:xs="http://www.w3.org/2001/XMLSchema"
+        xmlns:plnk="http://docs.oasis-open.org/wsbpel/2.0/plnktype"
+        xmlns:vprop="http://docs.oasis-open.org/wsbpel/2.0/varprop"
+        xmlns:iden="http://credifacil.pe/soap/identidad"
+        xmlns:cr="http://credifacil.pe/soap/centralriesgo"
+        xmlns:eva="http://credifacil.pe/soap/evaluacion"
+        xmlns:des="http://credifacil.pe/soap/desembolso"
+        xmlns:api="http://credifacil.pe/rest/api">
+
+    <wsdl:import namespace="http://credifacil.pe/soap/identidad" location="identidad.wsdl"/>
+    <wsdl:import namespace="http://credifacil.pe/soap/centralriesgo" location="centralRiesgo.wsdl"/>
+    <wsdl:import namespace="http://credifacil.pe/soap/evaluacion" location="evaluacion.wsdl"/>
+    <wsdl:import namespace="http://credifacil.pe/soap/desembolso" location="desembolso.wsdl"/>
+    <wsdl:import namespace="http://credifacil.pe/rest/api" location="ApiRest.wsdl"/>
+
+    <wsdl:types>
+        <xs:schema targetNamespace="http://credifacil.pe/bpel/prestamo" elementFormDefault="qualified">
+
+            <xs:element name="iniciarSolicitudRequest">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="idSolicitud" type="xs:long"/>
+                        <xs:element name="dni" type="xs:string"/>
+                        <xs:element name="nombres" type="xs:string"/>
+                        <xs:element name="apellidos" type="xs:string"/>
+                        <xs:element name="fechaNacimiento" type="xs:date"/>
+                        <xs:element name="email" type="xs:string"/>
+                        <xs:element name="telefono" type="xs:string"/>
+                        <xs:element name="ingresoMensual" type="xs:decimal"/>
+                        <xs:element name="monto" type="xs:decimal"/>
+                        <xs:element name="plazoMeses" type="xs:int"/>
+                        <xs:element name="cuentaCCI" type="xs:string"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+
+            <xs:element name="iniciarSolicitudResponse">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="idSolicitud" type="xs:long"/>
+                        <xs:element name="estado" type="xs:string"/>
+                        <xs:element name="mensaje" type="xs:string"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+
+            <xs:element name="registrarDecisionAnalistaRequest">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="idSolicitud" type="xs:long"/>
+                        <xs:element name="decision" type="xs:string"/>
+                        <xs:element name="comentario" type="xs:string"/>
+                        <xs:element name="idAnalista" type="xs:string"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+
+            <xs:element name="aceptarContratoRequest">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="idSolicitud" type="xs:long"/>
+                        <xs:element name="idContrato" type="xs:string"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+        </xs:schema>
+    </wsdl:types>
+
+    <wsdl:message name="iniciarSolicitudRequest">
+        <wsdl:part name="parameters" element="tns:iniciarSolicitudRequest"/>
+    </wsdl:message>
+    <wsdl:message name="iniciarSolicitudResponse">
+        <wsdl:part name="parameters" element="tns:iniciarSolicitudResponse"/>
+    </wsdl:message>
+    <wsdl:message name="registrarDecisionAnalistaRequest">
+        <wsdl:part name="parameters" element="tns:registrarDecisionAnalistaRequest"/>
+    </wsdl:message>
+    <wsdl:message name="aceptarContratoRequest">
+        <wsdl:part name="parameters" element="tns:aceptarContratoRequest"/>
+    </wsdl:message>
+
+    <wsdl:portType name="ProcesoPrestamoPort">
+        <!-- Síncrona: inicia la instancia y responde de inmediato "EN_EVALUACION" -->
+        <wsdl:operation name="iniciarSolicitud">
+            <wsdl:input message="tns:iniciarSolicitudRequest"/>
+            <wsdl:output message="tns:iniciarSolicitudResponse"/>
+        </wsdl:operation>
+        <!-- Asíncronas (one-way): despiertan a la instancia que está esperando -->
+        <wsdl:operation name="registrarDecisionAnalista">
+            <wsdl:input message="tns:registrarDecisionAnalistaRequest"/>
+        </wsdl:operation>
+        <wsdl:operation name="aceptarContrato">
+            <wsdl:input message="tns:aceptarContratoRequest"/>
+        </wsdl:operation>
+    </wsdl:portType>
+
+    <wsdl:binding name="ProcesoPrestamoSoap11" type="tns:ProcesoPrestamoPort">
+        <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+        <wsdl:operation name="iniciarSolicitud">
+            <soap:operation soapAction=""/>
+            <wsdl:input><soap:body use="literal"/></wsdl:input>
+            <wsdl:output><soap:body use="literal"/></wsdl:output>
+        </wsdl:operation>
+        <wsdl:operation name="registrarDecisionAnalista">
+            <soap:operation soapAction=""/>
+            <wsdl:input><soap:body use="literal"/></wsdl:input>
+        </wsdl:operation>
+        <wsdl:operation name="aceptarContrato">
+            <soap:operation soapAction=""/>
+            <wsdl:input><soap:body use="literal"/></wsdl:input>
+        </wsdl:operation>
+    </wsdl:binding>
+
+    <wsdl:service name="ProcesoPrestamoService">
+        <wsdl:port name="ProcesoPrestamoSoap11" binding="tns:ProcesoPrestamoSoap11">
+            <soap:address location="http://localhost:8083/ws/proceso"/>
+        </wsdl:port>
+    </wsdl:service>
+
+    <!-- ===================== Partner link types ===================== -->
+    <plnk:partnerLinkType name="ClienteProcesoLT">
+        <plnk:role name="procesoPrestamo" portType="tns:ProcesoPrestamoPort"/>
+    </plnk:partnerLinkType>
+    <plnk:partnerLinkType name="IdentidadLT">
+        <plnk:role name="reniec" portType="iden:ValidacionIdentidadPort"/>
+    </plnk:partnerLinkType>
+    <plnk:partnerLinkType name="CentralRiesgoLT">
+        <plnk:role name="centralRiesgo" portType="cr:CentralRiesgoPort"/>
+    </plnk:partnerLinkType>
+    <plnk:partnerLinkType name="EvaluacionLT">
+        <plnk:role name="evaluador" portType="eva:EvaluacionCrediticiaPort"/>
+    </plnk:partnerLinkType>
+    <plnk:partnerLinkType name="DesembolsoLT">
+        <plnk:role name="banco" portType="des:DesembolsoPort"/>
+    </plnk:partnerLinkType>
+    <plnk:partnerLinkType name="ApiRestLT">
+        <plnk:role name="apiRest" portType="api:ApiRestPort"/>
+    </plnk:partnerLinkType>
+
+    <!-- ===================== Correlación ===================== -->
+    <vprop:property name="idSolicitud" type="xs:long"/>
+    <vprop:propertyAlias propertyName="tns:idSolicitud" messageType="tns:iniciarSolicitudRequest" part="parameters">
+        <vprop:query>tns:idSolicitud</vprop:query>
+    </vprop:propertyAlias>
+    <vprop:propertyAlias propertyName="tns:idSolicitud" messageType="tns:registrarDecisionAnalistaRequest" part="parameters">
+        <vprop:query>tns:idSolicitud</vprop:query>
+    </vprop:propertyAlias>
+    <vprop:propertyAlias propertyName="tns:idSolicitud" messageType="tns:aceptarContratoRequest" part="parameters">
+        <vprop:query>tns:idSolicitud</vprop:query>
+    </vprop:propertyAlias>
+</wsdl:definitions>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:sch="http://credifacil.pe/soap/centralriesgo" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tns="http://credifacil.pe/soap/centralriesgo" targetNamespace="http://credifacil.pe/soap/centralriesgo">
+  <wsdl:types>
+    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" targetNamespace="http://credifacil.pe/soap/centralriesgo">
+
+    <xs:simpleType name="TipoDocumento">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="DNI"/>
+            <xs:enumeration value="CE"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CalificacionSBS">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="NORMAL"/>
+            <xs:enumeration value="CPP"/>
+            <xs:enumeration value="DEFICIENTE"/>
+            <xs:enumeration value="DUDOSO"/>
+            <xs:enumeration value="PERDIDA"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:element name="consultarHistorialRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="tipoDocumento" type="tns:TipoDocumento"/>
+                <xs:element name="numeroDocumento" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="consultarHistorialResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="calificacionSBS" type="tns:CalificacionSBS"/>
+                <xs:element name="deudaTotal" type="xs:decimal"/>
+                <xs:element name="numeroEntidades" type="xs:int"/>
+                <xs:element name="diasMoraMaximo" type="xs:int"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>
+  </wsdl:types>
+  <wsdl:message name="consultarHistorialRequest">
+    <wsdl:part element="tns:consultarHistorialRequest" name="consultarHistorialRequest">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="consultarHistorialResponse">
+    <wsdl:part element="tns:consultarHistorialResponse" name="consultarHistorialResponse">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:portType name="CentralRiesgoPort">
+    <wsdl:operation name="consultarHistorial">
+      <wsdl:input message="tns:consultarHistorialRequest" name="consultarHistorialRequest">
+    </wsdl:input>
+      <wsdl:output message="tns:consultarHistorialResponse" name="consultarHistorialResponse">
+    </wsdl:output>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="CentralRiesgoPortSoap11" type="tns:CentralRiesgoPort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="consultarHistorial">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="consultarHistorialRequest">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="consultarHistorialResponse">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="CentralRiesgoPortService">
+    <wsdl:port binding="tns:CentralRiesgoPortSoap11" name="CentralRiesgoPortSoap11">
+      <soap:address location="http://localhost:8081/ws"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

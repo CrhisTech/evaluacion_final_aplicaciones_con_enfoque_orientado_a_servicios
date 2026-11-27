@@ -48,6 +48,13 @@ public class SolicitudController {
         return solicitudService.evaluar(id, request);
     }
 
+    @PutMapping("/{id}/estado")
+    @Operation(summary = "Actualizar el estado desde el proceso BPEL",
+            description = "Uso interno: lo invoca el proceso ProcesoPrestamo (bpel/) al avanzar la solicitud")
+    public EstadoProcesoResponse actualizarEstado(@PathVariable Long id, @Valid @RequestBody EstadoProcesoRequest request) {
+        return solicitudService.actualizarDesdeProceso(id, request);
+    }
+
     @GetMapping("/{id}/contrato")
     @Operation(summary = "Obtener contrato y cronograma", description = "Tarea BPMN: Generar cronograma y contrato")
     public ContratoResponse contrato(@PathVariable Long id) {

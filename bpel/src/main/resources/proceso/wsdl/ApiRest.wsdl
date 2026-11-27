@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Contrato abstracto de la API REST (puerto 8082) visto desde el proceso BPEL.
+  BPEL 2.0 solo sabe hablar con servicios descritos en WSDL, así que aquí se describen
+  las dos operaciones REST que el proceso usa. El binding real (verbo HTTP, ruta y JSON)
+  se define en deploy.xml: el motor convierte el mensaje XML a JSON al invocar y la
+  respuesta JSON de vuelta a XML.
+-->
+<wsdl:definitions name="ApiRest"
+        targetNamespace="http://credifacil.pe/rest/api"
+        xmlns:tns="http://credifacil.pe/rest/api"
+        xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+        xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+    <wsdl:types>
+        <xs:schema targetNamespace="http://credifacil.pe/rest/api" elementFormDefault="qualified">
+
+            <!-- PUT /api/solicitudes/{idSolicitud}/estado -->
+            <xs:element name="actualizarEstadoRequest">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="idSolicitud" type="xs:long"/>
+                        <xs:element name="estado" type="xs:string"/>
+                        <xs:element name="score" type="xs:int" minOccurs="0"/>
+                        <xs:element name="nivelRiesgo" type="xs:string" minOccurs="0"/>
+                        <xs:element name="observacion" type="xs:string" minOccurs="0"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="actualizarEstadoResponse">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="idSolicitud" type="xs:long"/>
+                        <xs:element name="estado" type="xs:string"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+
+            <!-- POST /api/notificaciones -->
+            <xs:element name="enviarNotificacionRequest">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="destinatario" type="xs:string"/>
+                        <xs:element name="canal" type="xs:string"/>
+                        <xs:element name="plantilla" type="xs:string"/>
+                        <xs:element name="datos" minOccurs="0">
+                            <xs:complexType>
+                                <xs:sequence>
+                                    <xs:any processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+                                </xs:sequence>
+                            </xs:complexType>
+                        </xs:element>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="enviarNotificacionResponse">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="idNotificacion" type="xs:string"/>
+                        <xs:element name="estado" type="xs:string"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+        </xs:schema>
+    </wsdl:types>
+
+    <wsdl:message name="actualizarEstadoRequest">
+        <wsdl:part name="parameters" element="tns:actualizarEstadoRequest"/>
+    </wsdl:message>
+    <wsdl:message name="actualizarEstadoResponse">
+        <wsdl:part name="parameters" element="tns:actualizarEstadoResponse"/>
+    </wsdl:message>
+    <wsdl:message name="enviarNotificacionRequest">
+        <wsdl:part name="parameters" element="tns:enviarNotificacionRequest"/>
+    </wsdl:message>
+    <wsdl:message name="enviarNotificacionResponse">
+        <wsdl:part name="parameters" element="tns:enviarNotificacionResponse"/>
+    </wsdl:message>
+
+    <wsdl:portType name="ApiRestPort">
+        <wsdl:operation name="actualizarEstado">
+            <wsdl:input message="tns:actualizarEstadoRequest"/>
+            <wsdl:output message="tns:actualizarEstadoResponse"/>
+        </wsdl:operation>
+        <wsdl:operation name="enviarNotificacion">
+            <wsdl:input message="tns:enviarNotificacionRequest"/>
+            <wsdl:output message="tns:enviarNotificacionResponse"/>
+        </wsdl:operation>
+    </wsdl:portType>
+</wsdl:definitions>

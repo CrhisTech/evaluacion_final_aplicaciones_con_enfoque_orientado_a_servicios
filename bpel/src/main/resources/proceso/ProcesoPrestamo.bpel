@@ -1,0 +1,474 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ============================================================================
+  CrediFácil · Proceso BPEL "ProcesoPrestamo" (WS-BPEL 2.0)
+  Orquesta la solicitud de préstamo personal según el BPMN bpmn/bpmn_credifacil.bpmn
+
+  Partners que orquesta:
+    reniec        → SOAP  ValidacionIdentidadService.validarIdentidad      (8081)
+    centralRiesgo → SOAP  CentralRiesgoService.consultarHistorial          (8081)
+    evaluador     → SOAP  EvaluacionCrediticiaService.calcularScore        (8081)
+    banco         → SOAP  DesembolsoService.registrarDesembolso            (8081)
+    apiRest       → REST  PUT /api/solicitudes/{id}/estado, POST /api/notificaciones (8082)
+  Quién lo inicia:
+    cliente       → la API REST llama a iniciarSolicitud, registrarDecisionAnalista y aceptarContrato
+  ============================================================================
+-->
+<process name="ProcesoPrestamo"
+         targetNamespace="http://credifacil.pe/bpel/prestamo"
+         xmlns="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+         xmlns:pp="http://credifacil.pe/bpel/prestamo"
+         xmlns:iden="http://credifacil.pe/soap/identidad"
+         xmlns:cr="http://credifacil.pe/soap/centralriesgo"
+         xmlns:eva="http://credifacil.pe/soap/evaluacion"
+         xmlns:des="http://credifacil.pe/soap/desembolso"
+         xmlns:api="http://credifacil.pe/rest/api">
+
+    <import namespace="http://credifacil.pe/bpel/prestamo" location="wsdl/ProcesoPrestamo.wsdl"
+            importType="http://schemas.xmlsoap.org/wsdl/"/>
+
+    <!-- ======================= PARTNER LINKS ======================= -->
+    <partnerLinks>
+        <partnerLink name="cliente"       partnerLinkType="pp:ClienteProcesoLT" myRole="procesoPrestamo"/>
+        <partnerLink name="reniec"        partnerLinkType="pp:IdentidadLT"      partnerRole="reniec"/>
+        <partnerLink name="centralRiesgo" partnerLinkType="pp:CentralRiesgoLT"  partnerRole="centralRiesgo"/>
+        <partnerLink name="evaluador"     partnerLinkType="pp:EvaluacionLT"     partnerRole="evaluador"/>
+        <partnerLink name="banco"         partnerLinkType="pp:DesembolsoLT"     partnerRole="banco"/>
+        <partnerLink name="apiRest"       partnerLinkType="pp:ApiRestLT"        partnerRole="apiRest"/>
+    </partnerLinks>
+
+    <!-- ======================= VARIABLES ======================= -->
+    <variables>
+        <variable name="solicitudIn"      messageType="pp:iniciarSolicitudRequest"/>
+        <variable name="solicitudOut"     messageType="pp:iniciarSolicitudResponse"/>
+        <variable name="decisionAnalista" messageType="pp:registrarDecisionAnalistaRequest"/>
+        <variable name="aceptacion"       messageType="pp:aceptarContratoRequest"/>
+
+        <variable name="identidadIn"      messageType="iden:validarIdentidadRequest"/>
+        <variable name="identidadOut"     messageType="iden:validarIdentidadResponse"/>
+        <variable name="historialIn"      messageType="cr:consultarHistorialRequest"/>
+        <variable name="historialOut"     messageType="cr:consultarHistorialResponse"/>
+        <variable name="scoreIn"          messageType="eva:calcularScoreRequest"/>
+        <variable name="scoreOut"         messageType="eva:calcularScoreResponse"/>
+        <variable name="desembolsoIn"     messageType="des:registrarDesembolsoRequest"/>
+        <variable name="desembolsoOut"    messageType="des:registrarDesembolsoResponse"/>
+
+        <variable name="estadoIn"         messageType="api:actualizarEstadoRequest"/>
+        <variable name="estadoOut"        messageType="api:actualizarEstadoResponse"/>
+        <variable name="notifEmailIn"     messageType="api:enviarNotificacionRequest"/>
+        <variable name="notifEmailOut"    messageType="api:enviarNotificacionResponse"/>
+        <variable name="notifSmsIn"       messageType="api:enviarNotificacionRequest"/>
+        <variable name="notifSmsOut"      messageType="api:enviarNotificacionResponse"/>
+    </variables>
+
+    <!-- ======================= CORRELACIÓN ======================= -->
+    <!-- El idSolicitud identifica a la instancia: así el motor sabe a quién despertar
+         cuando llega la decisión del analista o la aceptación del contrato. -->
+    <correlationSets>
+        <correlationSet name="csSolicitud" properties="pp:idSolicitud"/>
+    </correlationSets>
+
+    <sequence name="FlujoPrincipal">
+
+        <!-- ================= 1. Recibir la solicitud (crea la instancia) ================= -->
+        <receive name="RecibirSolicitud" partnerLink="cliente" operation="iniciarSolicitud"
+                 variable="solicitudIn" createInstance="yes">
+            <correlations>
+                <correlation set="csSolicitud" initiate="yes"/>
+            </correlations>
+        </receive>
+
+        <assign name="PrepararRespuestaInicial">
+            <copy>
+                <from><literal><pp:iniciarSolicitudResponse><pp:idSolicitud/><pp:estado>EN_EVALUACION</pp:estado><pp:mensaje>Solicitud recibida por el proceso BPEL; la evaluación automática está en curso</pp:mensaje></pp:iniciarSolicitudResponse></literal></from>
+                <to variable="solicitudOut" part="parameters"/>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                <to>$solicitudOut.parameters/pp:idSolicitud</to>
+            </copy>
+        </assign>
+
+        <!-- Responde de inmediato: el proceso puede durar horas (analista, firma del cliente) -->
+        <reply name="ResponderEnEvaluacion" partnerLink="cliente" operation="iniciarSolicitud"
+               variable="solicitudOut"/>
+
+        <assign name="PrepararEstadoEnEvaluacion">
+            <copy>
+                <from><literal><api:actualizarEstadoRequest><api:idSolicitud/><api:estado>EN_EVALUACION</api:estado><api:observacion>Evaluación automática iniciada por el proceso BPEL</api:observacion></api:actualizarEstadoRequest></literal></from>
+                <to variable="estadoIn" part="parameters"/>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                <to>$estadoIn.parameters/api:idSolicitud</to>
+            </copy>
+        </assign>
+        <invoke name="MarcarEnEvaluacion" partnerLink="apiRest" operation="actualizarEstado"
+                inputVariable="estadoIn" outputVariable="estadoOut"/>
+
+        <!-- ================= 2. Validar identidad con RENIEC (SOAP) ================= -->
+        <assign name="PrepararValidacionIdentidad">
+            <copy>
+                <from><literal><iden:validarIdentidadRequest><iden:dni/><iden:nombres/><iden:apellidos/><iden:fechaNacimiento/></iden:validarIdentidadRequest></literal></from>
+                <to variable="identidadIn" part="validarIdentidadRequest"/>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:dni</from>
+                <to>$identidadIn.validarIdentidadRequest/iden:dni</to>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:nombres</from>
+                <to>$identidadIn.validarIdentidadRequest/iden:nombres</to>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:apellidos</from>
+                <to>$identidadIn.validarIdentidadRequest/iden:apellidos</to>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:fechaNacimiento</from>
+                <to>$identidadIn.validarIdentidadRequest/iden:fechaNacimiento</to>
+            </copy>
+        </assign>
+        <invoke name="ValidarIdentidad" partnerLink="reniec" operation="validarIdentidad"
+                inputVariable="identidadIn" outputVariable="identidadOut"/>
+
+        <if name="IdentidadValida">
+            <condition>$identidadOut.validarIdentidadResponse/iden:identidadValida = 'false'</condition>
+            <sequence name="RechazarPorIdentidad">
+                <assign name="PrepararRechazoIdentidad">
+                    <copy>
+                        <from><literal><api:actualizarEstadoRequest><api:idSolicitud/><api:estado>RECHAZADA</api:estado><api:observacion/></api:actualizarEstadoRequest></literal></from>
+                        <to variable="estadoIn" part="parameters"/>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                        <to>$estadoIn.parameters/api:idSolicitud</to>
+                    </copy>
+                    <copy>
+                        <from>concat('Identidad no validada: ', $identidadOut.validarIdentidadResponse/iden:mensaje)</from>
+                        <to>$estadoIn.parameters/api:observacion</to>
+                    </copy>
+                </assign>
+                <invoke name="MarcarRechazadaPorIdentidad" partnerLink="apiRest" operation="actualizarEstado"
+                        inputVariable="estadoIn" outputVariable="estadoOut"/>
+                <assign name="PrepararAvisoRechazoIdentidad">
+                    <copy>
+                        <from><literal><api:enviarNotificacionRequest><api:destinatario/><api:canal>EMAIL</api:canal><api:plantilla>SOLICITUD_RECHAZADA</api:plantilla><api:datos><api:idSolicitud/><api:motivo>Identidad no validada</api:motivo></api:datos></api:enviarNotificacionRequest></literal></from>
+                        <to variable="notifEmailIn" part="parameters"/>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:email</from>
+                        <to>$notifEmailIn.parameters/api:destinatario</to>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                        <to>$notifEmailIn.parameters/api:datos/api:idSolicitud</to>
+                    </copy>
+                </assign>
+                <invoke name="NotificarRechazoIdentidad" partnerLink="apiRest" operation="enviarNotificacion"
+                        inputVariable="notifEmailIn" outputVariable="notifEmailOut"/>
+                <exit name="FinRechazoIdentidad"/>
+            </sequence>
+        </if>
+
+        <!-- ================= 3. Central de riesgos + score (SOAP) ================= -->
+        <!-- Si la central de riesgos o el evaluador fallan, el caso pasa a revisión del analista
+             (tarea BPMN "Asignar decisión REVISAR"). -->
+        <scope name="EvaluarRiesgo">
+            <faultHandlers>
+                <catchAll>
+                    <assign name="AsignarDecisionRevisar">
+                        <copy>
+                            <from><literal><eva:calcularScoreResponse><eva:score>0</eva:score><eva:nivelRiesgo>MEDIO</eva:nivelRiesgo><eva:decision>REVISAR</eva:decision></eva:calcularScoreResponse></literal></from>
+                            <to variable="scoreOut" part="calcularScoreResponse"/>
+                        </copy>
+                    </assign>
+                </catchAll>
+            </faultHandlers>
+            <sequence name="ConsultarYCalificar">
+                <assign name="PrepararConsultaHistorial">
+                    <copy>
+                        <from><literal><cr:consultarHistorialRequest><cr:tipoDocumento>DNI</cr:tipoDocumento><cr:numeroDocumento/></cr:consultarHistorialRequest></literal></from>
+                        <to variable="historialIn" part="consultarHistorialRequest"/>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:dni</from>
+                        <to>$historialIn.consultarHistorialRequest/cr:numeroDocumento</to>
+                    </copy>
+                </assign>
+                <invoke name="ConsultarHistorial" partnerLink="centralRiesgo" operation="consultarHistorial"
+                        inputVariable="historialIn" outputVariable="historialOut"/>
+
+                <!-- Pasa la salida de un servicio como entrada del siguiente -->
+                <assign name="PrepararCalculoScore">
+                    <copy>
+                        <from><literal><eva:calcularScoreRequest><eva:ingresoMensual/><eva:deudaTotal/><eva:calificacionSBS/><eva:monto/><eva:plazoMeses/></eva:calcularScoreRequest></literal></from>
+                        <to variable="scoreIn" part="calcularScoreRequest"/>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:ingresoMensual</from>
+                        <to>$scoreIn.calcularScoreRequest/eva:ingresoMensual</to>
+                    </copy>
+                    <copy>
+                        <from>$historialOut.consultarHistorialResponse/cr:deudaTotal</from>
+                        <to>$scoreIn.calcularScoreRequest/eva:deudaTotal</to>
+                    </copy>
+                    <copy>
+                        <from>$historialOut.consultarHistorialResponse/cr:calificacionSBS</from>
+                        <to>$scoreIn.calcularScoreRequest/eva:calificacionSBS</to>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:monto</from>
+                        <to>$scoreIn.calcularScoreRequest/eva:monto</to>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:plazoMeses</from>
+                        <to>$scoreIn.calcularScoreRequest/eva:plazoMeses</to>
+                    </copy>
+                </assign>
+                <invoke name="CalcularScore" partnerLink="evaluador" operation="calcularScore"
+                        inputVariable="scoreIn" outputVariable="scoreOut"/>
+            </sequence>
+        </scope>
+
+        <!-- Datos comunes del resultado para la API REST -->
+        <assign name="PrepararResultadoEvaluacion">
+            <copy>
+                <from><literal><api:actualizarEstadoRequest><api:idSolicitud/><api:estado/><api:score/><api:nivelRiesgo/><api:observacion/></api:actualizarEstadoRequest></literal></from>
+                <to variable="estadoIn" part="parameters"/>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                <to>$estadoIn.parameters/api:idSolicitud</to>
+            </copy>
+            <copy>
+                <from>$scoreOut.calcularScoreResponse/eva:score</from>
+                <to>$estadoIn.parameters/api:score</to>
+            </copy>
+            <copy>
+                <from>$scoreOut.calcularScoreResponse/eva:nivelRiesgo</from>
+                <to>$estadoIn.parameters/api:nivelRiesgo</to>
+            </copy>
+        </assign>
+
+        <!-- ================= 4. Decidir la ruta (gateway exclusivo del BPMN) ================= -->
+        <if name="DecisionScore">
+            <condition>$scoreOut.calcularScoreResponse/eva:decision = 'RECHAZAR'</condition>
+            <sequence name="RutaRechazo">
+                <assign name="PrepararRechazoScore">
+                    <copy>
+                        <from>'RECHAZADA'</from>
+                        <to>$estadoIn.parameters/api:estado</to>
+                    </copy>
+                    <copy>
+                        <from>concat('Rechazo automático: score ', $scoreOut.calcularScoreResponse/eva:score, ', riesgo ', $scoreOut.calcularScoreResponse/eva:nivelRiesgo)</from>
+                        <to>$estadoIn.parameters/api:observacion</to>
+                    </copy>
+                </assign>
+                <invoke name="MarcarRechazada" partnerLink="apiRest" operation="actualizarEstado"
+                        inputVariable="estadoIn" outputVariable="estadoOut"/>
+                <assign name="PrepararAvisoRechazo">
+                    <copy>
+                        <from><literal><api:enviarNotificacionRequest><api:destinatario/><api:canal>EMAIL</api:canal><api:plantilla>SOLICITUD_RECHAZADA</api:plantilla><api:datos><api:idSolicitud/><api:motivo>Score insuficiente</api:motivo></api:datos></api:enviarNotificacionRequest></literal></from>
+                        <to variable="notifEmailIn" part="parameters"/>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:email</from>
+                        <to>$notifEmailIn.parameters/api:destinatario</to>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                        <to>$notifEmailIn.parameters/api:datos/api:idSolicitud</to>
+                    </copy>
+                </assign>
+                <invoke name="NotificarRechazo" partnerLink="apiRest" operation="enviarNotificacion"
+                        inputVariable="notifEmailIn" outputVariable="notifEmailOut"/>
+                <exit name="FinRechazo"/>
+            </sequence>
+
+            <elseif>
+                <condition>$scoreOut.calcularScoreResponse/eva:decision = 'REVISAR'</condition>
+                <sequence name="RutaRevisionAnalista">
+                    <assign name="PrepararEnRevision">
+                        <copy>
+                            <from>'EN_REVISION'</from>
+                            <to>$estadoIn.parameters/api:estado</to>
+                        </copy>
+                        <copy>
+                            <from>concat('Score ', $scoreOut.calcularScoreResponse/eva:score, ' (riesgo ', $scoreOut.calcularScoreResponse/eva:nivelRiesgo, '): requiere revisión del analista')</from>
+                            <to>$estadoIn.parameters/api:observacion</to>
+                        </copy>
+                    </assign>
+                    <invoke name="MarcarEnRevision" partnerLink="apiRest" operation="actualizarEstado"
+                            inputVariable="estadoIn" outputVariable="estadoOut"/>
+
+                    <!-- La instancia se detiene aquí hasta que el analista decide (PUT .../evaluacion) -->
+                    <receive name="EsperarDecisionAnalista" partnerLink="cliente" operation="registrarDecisionAnalista"
+                             variable="decisionAnalista">
+                        <correlations>
+                            <correlation set="csSolicitud" initiate="no"/>
+                        </correlations>
+                    </receive>
+
+                    <if name="DecisionDelAnalista">
+                        <condition>$decisionAnalista.parameters/pp:decision = 'RECHAZADA'</condition>
+                        <sequence name="RutaRechazoAnalista">
+                            <assign name="PrepararAvisoRechazoAnalista">
+                                <copy>
+                                    <from><literal><api:enviarNotificacionRequest><api:destinatario/><api:canal>EMAIL</api:canal><api:plantilla>SOLICITUD_RECHAZADA</api:plantilla><api:datos><api:idSolicitud/><api:motivo/></api:datos></api:enviarNotificacionRequest></literal></from>
+                                    <to variable="notifEmailIn" part="parameters"/>
+                                </copy>
+                                <copy>
+                                    <from>$solicitudIn.parameters/pp:email</from>
+                                    <to>$notifEmailIn.parameters/api:destinatario</to>
+                                </copy>
+                                <copy>
+                                    <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                                    <to>$notifEmailIn.parameters/api:datos/api:idSolicitud</to>
+                                </copy>
+                                <copy>
+                                    <from>$decisionAnalista.parameters/pp:comentario</from>
+                                    <to>$notifEmailIn.parameters/api:datos/api:motivo</to>
+                                </copy>
+                            </assign>
+                            <invoke name="NotificarRechazoAnalista" partnerLink="apiRest" operation="enviarNotificacion"
+                                    inputVariable="notifEmailIn" outputVariable="notifEmailOut"/>
+                            <exit name="FinRechazoAnalista"/>
+                        </sequence>
+                    </if>
+                </sequence>
+            </elseif>
+
+            <else>
+                <sequence name="RutaAprobacionAutomatica">
+                    <assign name="PrepararAprobada">
+                        <copy>
+                            <from>'APROBADA'</from>
+                            <to>$estadoIn.parameters/api:estado</to>
+                        </copy>
+                        <copy>
+                            <from>concat('Aprobación automática: score ', $scoreOut.calcularScoreResponse/eva:score, ', riesgo ', $scoreOut.calcularScoreResponse/eva:nivelRiesgo)</from>
+                            <to>$estadoIn.parameters/api:observacion</to>
+                        </copy>
+                    </assign>
+                    <invoke name="MarcarAprobada" partnerLink="apiRest" operation="actualizarEstado"
+                            inputVariable="estadoIn" outputVariable="estadoOut"/>
+                </sequence>
+            </else>
+        </if>
+
+        <!-- ================= 5. Esperar la aceptación del contrato con OTP ================= -->
+        <receive name="EsperarAceptacionContrato" partnerLink="cliente" operation="aceptarContrato"
+                 variable="aceptacion">
+            <correlations>
+                <correlation set="csSolicitud" initiate="no"/>
+            </correlations>
+        </receive>
+
+        <!-- ================= 6. Desembolsar (SOAP) ================= -->
+        <assign name="PrepararDesembolso">
+            <copy>
+                <from><literal><des:registrarDesembolsoRequest><des:idPrestamo/><des:cuentaCCI/><des:monto/><des:moneda>PEN</des:moneda></des:registrarDesembolsoRequest></literal></from>
+                <to variable="desembolsoIn" part="registrarDesembolsoRequest"/>
+            </copy>
+            <copy>
+                <from>concat('PRE-', $solicitudIn.parameters/pp:idSolicitud)</from>
+                <to>$desembolsoIn.registrarDesembolsoRequest/des:idPrestamo</to>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:cuentaCCI</from>
+                <to>$desembolsoIn.registrarDesembolsoRequest/des:cuentaCCI</to>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:monto</from>
+                <to>$desembolsoIn.registrarDesembolsoRequest/des:monto</to>
+            </copy>
+        </assign>
+        <invoke name="RegistrarDesembolso" partnerLink="banco" operation="registrarDesembolso"
+                inputVariable="desembolsoIn" outputVariable="desembolsoOut"/>
+
+        <if name="DesembolsoProcesado">
+            <condition>$desembolsoOut.registrarDesembolsoResponse/des:estado = 'RECHAZADO'</condition>
+            <sequence name="RutaDesembolsoRechazado">
+                <assign name="PrepararObservacionCCI">
+                    <copy>
+                        <from><literal><api:actualizarEstadoRequest><api:idSolicitud/><api:estado>CONTRATO_FIRMADO</api:estado><api:observacion/></api:actualizarEstadoRequest></literal></from>
+                        <to variable="estadoIn" part="parameters"/>
+                    </copy>
+                    <copy>
+                        <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                        <to>$estadoIn.parameters/api:idSolicitud</to>
+                    </copy>
+                    <copy>
+                        <from>concat('El banco rechazó el abono (operación ', $desembolsoOut.registrarDesembolsoResponse/des:idOperacion, '): Tesorería debe verificar la cuenta CCI')</from>
+                        <to>$estadoIn.parameters/api:observacion</to>
+                    </copy>
+                </assign>
+                <invoke name="ObservarCuentaCCI" partnerLink="apiRest" operation="actualizarEstado"
+                        inputVariable="estadoIn" outputVariable="estadoOut"/>
+                <exit name="FinDesembolsoRechazado"/>
+            </sequence>
+        </if>
+
+        <!-- ================= 7. En paralelo: estado final y notificaciones (gateway paralelo) ================= -->
+        <assign name="PrepararCierre">
+            <copy>
+                <from><literal><api:actualizarEstadoRequest><api:idSolicitud/><api:estado>DESEMBOLSADA</api:estado><api:observacion/></api:actualizarEstadoRequest></literal></from>
+                <to variable="estadoIn" part="parameters"/>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                <to>$estadoIn.parameters/api:idSolicitud</to>
+            </copy>
+            <copy>
+                <from>concat('Desembolsado con la operación ', $desembolsoOut.registrarDesembolsoResponse/des:idOperacion)</from>
+                <to>$estadoIn.parameters/api:observacion</to>
+            </copy>
+            <copy>
+                <from><literal><api:enviarNotificacionRequest><api:destinatario/><api:canal>EMAIL</api:canal><api:plantilla>DESEMBOLSO_REALIZADO</api:plantilla><api:datos><api:idSolicitud/><api:idOperacion/><api:idContrato/></api:datos></api:enviarNotificacionRequest></literal></from>
+                <to variable="notifEmailIn" part="parameters"/>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:email</from>
+                <to>$notifEmailIn.parameters/api:destinatario</to>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                <to>$notifEmailIn.parameters/api:datos/api:idSolicitud</to>
+            </copy>
+            <copy>
+                <from>$desembolsoOut.registrarDesembolsoResponse/des:idOperacion</from>
+                <to>$notifEmailIn.parameters/api:datos/api:idOperacion</to>
+            </copy>
+            <copy>
+                <from>$aceptacion.parameters/pp:idContrato</from>
+                <to>$notifEmailIn.parameters/api:datos/api:idContrato</to>
+            </copy>
+            <copy>
+                <from><literal><api:enviarNotificacionRequest><api:destinatario/><api:canal>SMS</api:canal><api:plantilla>DESEMBOLSO_REALIZADO</api:plantilla><api:datos><api:idSolicitud/><api:idOperacion/></api:datos></api:enviarNotificacionRequest></literal></from>
+                <to variable="notifSmsIn" part="parameters"/>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:telefono</from>
+                <to>$notifSmsIn.parameters/api:destinatario</to>
+            </copy>
+            <copy>
+                <from>$solicitudIn.parameters/pp:idSolicitud</from>
+                <to>$notifSmsIn.parameters/api:datos/api:idSolicitud</to>
+            </copy>
+            <copy>
+                <from>$desembolsoOut.registrarDesembolsoResponse/des:idOperacion</from>
+                <to>$notifSmsIn.parameters/api:datos/api:idOperacion</to>
+            </copy>
+        </assign>
+
+        <flow name="CerrarEnParalelo">
+            <invoke name="MarcarDesembolsada" partnerLink="apiRest" operation="actualizarEstado"
+                    inputVariable="estadoIn" outputVariable="estadoOut"/>
+            <invoke name="EnviarContratoPorCorreo" partnerLink="apiRest" operation="enviarNotificacion"
+                    inputVariable="notifEmailIn" outputVariable="notifEmailOut"/>
+            <invoke name="EnviarAvisoPorSMS" partnerLink="apiRest" operation="enviarNotificacion"
+                    inputVariable="notifSmsIn" outputVariable="notifSmsOut"/>
+        </flow>
+    </sequence>
+</process>

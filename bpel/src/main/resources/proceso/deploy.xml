@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Descriptor de despliegue del proceso (equivale al deploy.xml de Apache ODE).
+  El .bpel solo conoce partnerLinks y operaciones abstractas; aquí se dice
+  DÓNDE está cada servicio y CÓMO se le habla (SOAP o REST/JSON).
+  Las URL base se toman de application.properties (${...}).
+-->
+<despliegue proceso="ProcesoPrestamo" archivo="ProcesoPrestamo.bpel">
+
+    <!-- Rol propio: el proceso se publica como servicio SOAP -->
+    <provee partnerLink="cliente" ruta="/ws/proceso" wsdl="wsdl/ProcesoPrestamo.wsdl"/>
+
+    <!-- Servicios SOAP (document/literal) del proyecto soap/ -->
+    <invoca partnerLink="reniec"        binding="SOAP" endpoint="${credifacil.soap.url}/ws"/>
+    <invoca partnerLink="centralRiesgo" binding="SOAP" endpoint="${credifacil.soap.url}/ws"/>
+    <invoca partnerLink="evaluador"     binding="SOAP" endpoint="${credifacil.soap.url}/ws"/>
+    <invoca partnerLink="banco"         binding="SOAP" endpoint="${credifacil.soap.url}/ws"/>
+
+    <!-- API REST del proyecto rest/: el motor convierte XML ⇄ JSON -->
+    <invoca partnerLink="apiRest" binding="REST" endpoint="${credifacil.rest.url}">
+        <operacion nombre="actualizarEstado"   metodo="PUT"  ruta="/api/solicitudes/{idSolicitud}/estado"/>
+        <operacion nombre="enviarNotificacion" metodo="POST" ruta="/api/notificaciones"/>
+    </invoca>
+</despliegue>

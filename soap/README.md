@@ -55,6 +55,7 @@ Si los datos no cumplen el XSD o una regla de negocio, la respuesta es un SOAP F
 | 40123456 | Carlos Alberto Ramírez Soto, 20/03/1985 | DEFICIENTE, deuda S/ 15 000, 3 entidades, 75 días de mora |
 | 47896541 | Ana Lucía Quispe Mamani, 08/07/1992 | NORMAL, sin deudas |
 | 43219876 | Pedro José Huamán Rojas, 30/01/1978 | PÉRDIDA, deuda S/ 32 000, 4 entidades, 400 días de mora |
+| 41526374 | Rosa María Flores Díaz, 12/04/1993 | Sin registros (NORMAL, sin deudas). Se usa en la demo de aprobación automática del BPEL |
 
 Cualquier otro DNI no existe en RENIEC y, en la central de riesgos, sale NORMAL y sin deudas.
 

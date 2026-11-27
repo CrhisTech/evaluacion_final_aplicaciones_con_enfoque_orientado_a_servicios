@@ -21,14 +21,15 @@ CrediFácil otorga préstamos personales. Hoy el trámite es presencial y demora
 
 ## Arquitectura
 
-El sistema se organiza en capas. El portal solo habla con la API REST. La API inicia el proceso BPEL, que orquesta los servicios SOAP en el orden definido en el diagrama BPMN.
+El sistema se organiza en capas. El portal solo habla con la API REST. La API inicia el proceso BPEL, que orquesta los servicios SOAP y la API REST en el orden definido en el diagrama BPMN.
 
 ```mermaid
 flowchart LR
     U([Solicitante / Analista / Tesorería]) --> P[Portal web]
     P -->|HTTP + JSON| R[API REST]
-    R --> DB[(Base de datos)]
+    R --> DB[(Base de datos H2)]
     R -->|SOAP: iniciarSolicitud| B[Proceso BPEL<br/>ProcesoPrestamoService]
+    B -->|REST: estado| R
     B -->|SOAP| S1[ValidacionIdentidadService]
     B -->|SOAP| S2[CentralRiesgoService<br/>simulado]
     B -->|SOAP| S3[EvaluacionCrediticiaService]
@@ -40,15 +41,17 @@ flowchart LR
 | --- | --- |
 | Portal web | Formulario de solicitud, consulta de estado, bandeja del analista y aceptación del contrato |
 | API REST | Solicitudes, evaluación del analista, contrato y notificaciones; punto de entrada del portal |
-| Proceso BPEL | Orquesta los servicios SOAP según el BPMN y decide la ruta (rechazo, aprobación automática o revisión) |
+| Proceso BPEL | Orquesta los servicios SOAP y REST según el BPMN y decide la ruta (rechazo, aprobación automática o revisión) |
 | Servicios SOAP | Validación de identidad, central de riesgos, score crediticio y desembolso |
-| Base de datos | Guarda solicitudes, evaluaciones, contratos y desembolsos |
+| Base de datos | H2 en archivo, usada por la API REST: solicitudes, contratos, cuotas y notificaciones |
 
 ### Servicios SOAP
 
 | Servicio | Operación | Entrada | Salida |
 | --- | --- | --- | --- |
-| ProcesoPrestamoService (BPEL) | iniciarSolicitud | idSolicitud, dni, nombres, apellidos, fechaNacimiento, ingresoMensual, monto, plazoMeses, cuentaCCI | idSolicitud, estado |
+| ProcesoPrestamoService (BPEL) | iniciarSolicitud | idSolicitud, dni, nombres, apellidos, fechaNacimiento, email, telefono, ingresoMensual, monto, plazoMeses, cuentaCCI | idSolicitud, estado, mensaje |
+| ProcesoPrestamoService (BPEL) | registrarDecisionAnalista (one-way) | idSolicitud, decision, comentario, idAnalista | — |
+| ProcesoPrestamoService (BPEL) | aceptarContrato (one-way) | idSolicitud, idContrato | — |
 | ValidacionIdentidadService | validarIdentidad | dni, nombres, apellidos, fechaNacimiento | identidadValida, nombreCompleto, mensaje |
 | CentralRiesgoService | consultarHistorial | tipoDocumento, numeroDocumento | calificacionSBS, deudaTotal, numeroEntidades, diasMoraMaximo |
 | EvaluacionCrediticiaService | calcularScore | ingresoMensual, deudaTotal, calificacionSBS, monto, plazoMeses | score, nivelRiesgo, decision |
@@ -65,12 +68,13 @@ flowchart LR
 | GET | `/api/solicitudes/{id}/contrato` | Devuelve el contrato y el cronograma |
 | POST | `/api/solicitudes/{id}/aceptacion` | Acepta el contrato con código OTP |
 | POST | `/api/notificaciones` | Envía una notificación por correo o SMS |
+| PUT | `/api/solicitudes/{id}/estado` | Actualiza el estado (lo llama el proceso BPEL) |
 
 El detalle de entradas y salidas está en el Entregable 1 (`docs/`).
 
 ## Cómo ejecutar y probar los servicios
 
-Los dos servicios son proyectos Spring Boot independientes. Los servicios SOAP se prueban con **SoapUI** y la API REST con **Postman**. Los datos se guardan en memoria: al reiniciar un servicio vuelve a su estado inicial.
+Son tres proyectos Spring Boot independientes: `soap/` (8081), `rest/` (8082) y `bpel/` (8083, el motor que ejecuta el proceso BPEL). Los servicios SOAP se prueban con **SoapUI**, la API REST con **Postman** y la orquestación se revisa también en Postman, con la traza en JSON que expone el motor BPEL. Solo la API REST usa base de datos (**H2**, en la carpeta `rest/data/`). El motor BPEL guarda su traza en memoria y los servicios SOAP simulan entidades externas y también trabajan en memoria.
 
 ### Requisitos
 
@@ -91,9 +95,13 @@ mvnw.cmd spring-boot:run        # Linux/macOS: ./mvnw spring-boot:run
 # API REST → http://localhost:8082
 cd rest
 mvnw.cmd spring-boot:run
+
+# Proceso BPEL → http://localhost:8083
+cd bpel
+mvnw.cmd spring-boot:run
 ```
 
-También se pueden ejecutar desde el IDE con la clase `CredifacilSoapApplication` o `CredifacilRestApplication`. Si el IDE no carga las dependencias, actualiza el proyecto Maven antes de ejecutar.
+También se pueden ejecutar desde el IDE con la clase `CredifacilSoapApplication`, `CredifacilRestApplication` o `CredifacilBpelApplication`. Si el IDE no carga las dependencias, actualiza el proyecto Maven antes de ejecutar.
 
 Para comprobar que están arriba:
 
@@ -101,6 +109,8 @@ Para comprobar que están arriba:
 | --- | --- |
 | SOAP | http://localhost:8081/ws/identidad.wsdl |
 | REST | http://localhost:8082/swagger-ui.html |
+| BPEL | http://localhost:8083/ws/proceso.wsdl y http://localhost:8083/api/instancias |
+| BD de la API | http://localhost:8082/h2-console (JDBC URL `jdbc:h2:file:./data/db_credifacil`, usuario `sa`, sin clave) |
 
 ### 2. Probar los servicios SOAP con SoapUI
 
@@ -149,7 +159,7 @@ Si los datos no cumplen el XSD o una regla de negocio, el servicio responde un *
 
 En Postman, envía cada petición a `http://localhost:8082`. Las que llevan cuerpo usan el header `Content-Type: application/json` y body **raw → JSON**.
 
-La API arranca con 3 solicitudes de ejemplo para probar todo el flujo:
+La base de datos trae 3 solicitudes de ejemplo para probar los endpoints sin pasar por el proceso BPEL:
 
 | id | Estado inicial | Sirve para probar |
 | --- | --- | --- |
@@ -161,7 +171,7 @@ Orden sugerido de pruebas:
 
 | # | Petición | Cuerpo | Respuesta esperada |
 | --- | --- | --- | --- |
-| 1 | `POST /api/solicitudes` | `{"dni":"40123456","nombres":"Carlos Alberto","apellidos":"Ramírez Soto","fechaNacimiento":"1985-03-20","email":"carlos.ramirez@correo.pe","telefono":"956123478","ingresoMensual":5200,"monto":7000,"plazoMeses":18,"cuentaCCI":"00219311122233344455"}` | 201, `estado` = `REGISTRADA`, id 1004 |
+| 1 | `POST /api/solicitudes` | `{"dni":"40123456","nombres":"Carlos Alberto","apellidos":"Ramírez Soto","fechaNacimiento":"1985-03-20","email":"carlos.ramirez@correo.pe","telefono":"956123478","ingresoMensual":5200,"monto":7000,"plazoMeses":18,"cuentaCCI":"00219311122233344455"}` | 201, `estado` = `EN_EVALUACION` (lo responde el proceso BPEL; `REGISTRADA` si el motor no está levantado), id 1004 en una BD nueva |
 | 2 | `GET /api/solicitudes/1004` | — | 200 con el estado de la solicitud |
 | 3 | `GET /api/evaluaciones/pendientes?page=0&size=10` | — | 200 con las solicitudes 1001 y 1002 |
 | 4 | `PUT /api/solicitudes/1001/evaluacion` | `{"decision":"APROBADA","comentario":"Ingresos sustentados","idAnalista":"AN-01"}` | 200, `estado` = `APROBADA` |
@@ -169,13 +179,17 @@ Orden sugerido de pruebas:
 | 6 | `POST /api/solicitudes/1003/aceptacion` | `{"aceptaTerminos":true,"codigoOTP":"123456"}` | 200, `estado` = `FIRMADO` |
 | 7 | `POST /api/notificaciones` | `{"destinatario":"ana.quispe@correo.pe","canal":"EMAIL","plantilla":"DESEMBOLSO_REALIZADO","datos":{"idSolicitud":1003}}` | 202, `estado` = `ENVIADA` |
 
-El código OTP es simulado (`123456`). Los errores devuelven siempre `codigo`, `mensaje` y `timestamp` con HTTP 400, 404, 409 o 500. El detalle de cada endpoint y sus reglas está en [`rest/README.md`](rest/README.md).
+Como los datos se conservan, si el DNI 40123456 ya tiene una solicitud en curso el paso 1 responde 409 (`SOLICITUD_DUPLICADA`); para volver al estado inicial borra `rest/data/` con la API detenida. El código OTP es simulado (`123456`). Los errores devuelven siempre `codigo`, `mensaje` y `timestamp` con HTTP 400, 404, 409 o 500. El detalle de cada endpoint y sus reglas está en [`rest/README.md`](rest/README.md).
+
+### 4. Ver la orquestación BPEL
+
+Con los tres servicios levantados, registra una solicitud desde Postman y consulta `GET http://localhost:8083/api/instancias/{idInstancia}/actividades`: devuelve, actividad por actividad, cómo el proceso llamó a los servicios SOAP y REST. El guion con los cuatro escenarios (aprobación automática, revisión por analista, rechazo e identidad inválida) está en [`bpel/README.md`](bpel/README.md).
 
 ## Estructura del repositorio
 
 ```
 evafinal/
-├── bpel/      # Proceso BPEL de orquestación (ProcesoPrestamoService)
+├── bpel/      # Motor y proceso BPEL de orquestación (ProcesoPrestamo.bpel, WSDL y deploy.xml)
 ├── bpmn/      # Diagrama BPMN del proceso (.bpmn, PNG y PDF)
 ├── docs/      # Informes de los entregables
 ├── rest/      # API REST

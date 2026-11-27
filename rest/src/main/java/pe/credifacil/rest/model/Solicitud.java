@@ -1,30 +1,84 @@
 package pe.credifacil.rest.model;
 
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-/** Solicitud de préstamo guardada en memoria. */
+/** Solicitud de préstamo (tabla cre_solicitud). */
+@Entity
+@Table(name = "cre_solicitud")
 public class Solicitud {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "I_ID_SOLICITUD")
     private Long idSolicitud;
+
+    @Column(name = "C_DNI", nullable = false, length = 8)
     private String dni;
+
+    @Column(name = "V_NOMBRES", nullable = false, length = 60)
     private String nombres;
+
+    @Column(name = "V_APELLIDOS", nullable = false, length = 60)
     private String apellidos;
+
+    @Column(name = "D_FECHA_NACIMIENTO", nullable = false)
     private LocalDate fechaNacimiento;
+
+    @Column(name = "V_EMAIL", nullable = false, length = 120)
     private String email;
+
+    @Column(name = "C_TELEFONO", nullable = false, length = 9)
     private String telefono;
+
+    @Column(name = "N_INGRESO_MENSUAL", nullable = false, precision = 12, scale = 2)
     private BigDecimal ingresoMensual;
+
+    @Column(name = "N_MONTO", nullable = false, precision = 12, scale = 2)
     private BigDecimal monto;
+
+    @Column(name = "I_PLAZO_MESES", nullable = false)
     private Integer plazoMeses;
+
+    @Column(name = "C_CUENTA_CCI", nullable = false, length = 20)
     private String cuentaCCI;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "V_ESTADO", nullable = false, length = 20)
     private EstadoSolicitud estado;
+
+    @Column(name = "D_FECHA_REGISTRO", nullable = false)
     private OffsetDateTime fechaRegistro;
+
+    @Column(name = "I_SCORE")
     private Integer score;
+
+    @Column(name = "V_NIVEL_RIESGO", length = 10)
     private String nivelRiesgo;
+
+    @Column(name = "V_OBSERVACION", length = 500)
     private String observacion;
+
+    @Column(name = "V_ID_ANALISTA", length = 20)
     private String idAnalista;
+
+    @Column(name = "D_FECHA_EVALUACION")
     private OffsetDateTime fechaEvaluacion;
+
+    @OneToOne(mappedBy = "solicitud", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private Contrato contrato;
 
     public String nombreCompleto() {

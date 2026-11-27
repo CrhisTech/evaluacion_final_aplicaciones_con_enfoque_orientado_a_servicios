@@ -3,6 +3,7 @@ package pe.credifacil.rest.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import pe.credifacil.rest.bpel.ProcesoBpelClient;
 import pe.credifacil.rest.dto.AceptacionRequest;
 import pe.credifacil.rest.dto.AceptacionResponse;
 import pe.credifacil.rest.dto.ContratoResponse;
@@ -11,6 +12,7 @@ import pe.credifacil.rest.model.Contrato;
 import pe.credifacil.rest.model.Cuota;
 import pe.credifacil.rest.model.EstadoSolicitud;
 import pe.credifacil.rest.model.Solicitud;
+import pe.credifacil.rest.repository.ContratoRepository;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -21,7 +23,10 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/** Genera el contrato con cronograma (método francés) y registra su aceptación con OTP. */
+/**
+ * Genera el contrato con cronograma (método francés) y registra su aceptación con OTP.
+ * El contrato y sus cuotas se guardan en cre_contrato y cre_contrato_cuota.
+ */
 @Service
 public class ContratoService {
 
@@ -30,13 +35,18 @@ public class ContratoService {
     private static final MathContext MC = MathContext.DECIMAL64;
 
     private final SolicitudService solicitudService;
+    private final ContratoRepository contratoRepository;
+    private final ProcesoBpelClient procesoBpel;
     private final String otpSimulado;
     private final int intentosMaximos;
 
-    public ContratoService(SolicitudService solicitudService,
+    public ContratoService(SolicitudService solicitudService, ContratoRepository contratoRepository,
+                           ProcesoBpelClient procesoBpel,
                            @Value("${credifacil.otp.simulado}") String otpSimulado,
                            @Value("${credifacil.otp.intentos-maximos}") int intentosMaximos) {
         this.solicitudService = solicitudService;
+        this.contratoRepository = contratoRepository;
+        this.procesoBpel = procesoBpel;
         this.otpSimulado = otpSimulado;
         this.intentosMaximos = intentosMaximos;
     }
@@ -53,8 +63,9 @@ public class ContratoService {
 
     public AceptacionResponse aceptar(Long id, AceptacionRequest req) {
         Solicitud s = solicitudService.buscar(id);
-        synchronized (s) {
-            Contrato c = contratoDe(s);
+        Contrato c;
+        synchronized (this) {
+            c = contratoDe(s);
             if (c.getEstado() == Contrato.Estado.FIRMADO) {
                 throw ApiException.conflicto("CONTRATO_YA_FIRMADO", "El contrato " + c.getIdContrato() + " ya fue firmado");
             }
@@ -67,15 +78,20 @@ public class ContratoService {
             }
             if (!otpSimulado.equals(req.codigoOTP())) {
                 c.setIntentosOtpFallidos(c.getIntentosOtpFallidos() + 1);
+                contratoRepository.save(c);
                 int restantes = intentosMaximos - c.getIntentosOtpFallidos();
                 throw new ApiException(HttpStatus.BAD_REQUEST, "OTP_INVALIDO",
                         "Código OTP incorrecto; intentos restantes: " + restantes);
             }
             c.setEstado(Contrato.Estado.FIRMADO);
             c.setFechaFirma(SolicitudService.ahora());
+            contratoRepository.save(c);
             s.setEstado(EstadoSolicitud.CONTRATO_FIRMADO);
-            return new AceptacionResponse(c.getIdContrato(), c.getEstado().name(), c.getFechaFirma());
+            solicitudService.guardar(s);
         }
+        // Despierta a la instancia BPEL que espera la firma para desembolsar
+        procesoBpel.aceptarContrato(s.getIdSolicitud(), c.getIdContrato());
+        return new AceptacionResponse(c.getIdContrato(), c.getEstado().name(), c.getFechaFirma());
     }
 
     private Contrato contratoDe(Solicitud s) {
@@ -83,12 +99,10 @@ public class ContratoService {
             throw ApiException.conflicto("ESTADO_INVALIDO", "La solicitud " + s.getIdSolicitud()
                     + " no está aprobada (estado actual: " + s.getEstado() + ")");
         }
-        synchronized (s) {
-            if (s.getContrato() == null) {
-                s.setContrato(generar(s));
-            }
-            return s.getContrato();
+        if (s.getContrato() == null) {
+            s.setContrato(contratoRepository.save(generar(s)));
         }
+        return s.getContrato();
     }
 
     /** TEA según nivel de riesgo (valores de ejemplo). */
@@ -116,6 +130,6 @@ public class ContratoService {
             saldo = saldo.subtract(capital);
             cronograma.add(new Cuota(i, primera.plusMonths(i - 1L), capital, interes, total));
         }
-        return new Contrato("CTR-" + s.getIdSolicitud(), tea, cuota, List.copyOf(cronograma));
+        return new Contrato("CTR-" + s.getIdSolicitud(), s, tea, cuota, List.copyOf(cronograma));
     }
 }

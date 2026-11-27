@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:sch="http://credifacil.pe/soap/identidad" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tns="http://credifacil.pe/soap/identidad" targetNamespace="http://credifacil.pe/soap/identidad">
+  <wsdl:types>
+    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" targetNamespace="http://credifacil.pe/soap/identidad">
+
+    <xs:simpleType name="Dni">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[0-9]{8}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:element name="validarIdentidadRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="dni" type="tns:Dni"/>
+                <xs:element name="nombres" type="xs:string"/>
+                <xs:element name="apellidos" type="xs:string"/>
+                <xs:element name="fechaNacimiento" type="xs:date"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="validarIdentidadResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="identidadValida" type="xs:boolean"/>
+                <xs:element minOccurs="0" name="nombreCompleto" type="xs:string"/>
+                <xs:element name="mensaje" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>
+  </wsdl:types>
+  <wsdl:message name="validarIdentidadRequest">
+    <wsdl:part element="tns:validarIdentidadRequest" name="validarIdentidadRequest">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="validarIdentidadResponse">
+    <wsdl:part element="tns:validarIdentidadResponse" name="validarIdentidadResponse">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:portType name="ValidacionIdentidadPort">
+    <wsdl:operation name="validarIdentidad">
+      <wsdl:input message="tns:validarIdentidadRequest" name="validarIdentidadRequest">
+    </wsdl:input>
+      <wsdl:output message="tns:validarIdentidadResponse" name="validarIdentidadResponse">
+    </wsdl:output>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="ValidacionIdentidadPortSoap11" type="tns:ValidacionIdentidadPort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="validarIdentidad">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="validarIdentidadRequest">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="validarIdentidadResponse">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="ValidacionIdentidadPortService">
+    <wsdl:port binding="tns:ValidacionIdentidadPortSoap11" name="ValidacionIdentidadPortSoap11">
+      <soap:address location="http://localhost:8081/ws"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

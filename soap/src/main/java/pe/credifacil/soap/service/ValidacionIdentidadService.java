@@ -19,7 +19,9 @@ public class ValidacionIdentidadService {
             "71234567", new Persona("María Elena", "López Torres", LocalDate.of(1995, 11, 2)),
             "40123456", new Persona("Carlos Alberto", "Ramírez Soto", LocalDate.of(1985, 3, 20)),
             "47896541", new Persona("Ana Lucía", "Quispe Mamani", LocalDate.of(1992, 7, 8)),
-            "43219876", new Persona("Pedro José", "Huamán Rojas", LocalDate.of(1978, 1, 30)));
+            "43219876", new Persona("Pedro José", "Huamán Rojas", LocalDate.of(1978, 1, 30)),
+            // Sin historial en la central de riesgos: sirve para la demo de aprobación automática del BPEL
+            "41526374", new Persona("Rosa María", "Flores Díaz", LocalDate.of(1993, 4, 12)));
 
     public Resultado validar(String dni, String nombres, String apellidos, LocalDate fechaNacimiento) {
         Persona persona = PADRON.get(dni);
